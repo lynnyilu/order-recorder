@@ -130,6 +130,53 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     .addr-input-wrap textarea { flex: 1; min-height: 68px; }
     .addr-input-wrap .btn-primary { padding: 0 22px; font-size: 15px; min-height: 68px; }
 
+    .add-tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #e8eaed;
+    }
+    .add-tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 8px 16px;
+      margin-bottom: -1px;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: inherit;
+      font-weight: 600;
+      color: #666;
+    }
+    .add-tab:hover { color: #1a73e8; }
+    .add-tab.active {
+      color: #1a73e8;
+      border-bottom-color: #1a73e8;
+    }
+    .preset-main { flex: 1; min-width: 0; }
+    select.preset-select {
+      width: 100%;
+      border: 1px solid #d0d7de;
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      background: white;
+      outline: none;
+    }
+    select.preset-select:focus {
+      border-color: #1a73e8;
+      box-shadow: 0 0 0 2px rgba(26,115,232,0.15);
+    }
+    .preset-preview {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #555;
+      line-height: 1.55;
+      min-height: 36px;
+    }
+    .preset-preview .muted { color: #999; }
+
     /* Orders Table */
     .table-wrapper { overflow-x: auto; }
 
@@ -399,14 +446,35 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <span id="trackPreview"></span>
       </div>
     </div>
-    <div class="form-group">
-      <label>收件人地址</label>
-      <div class="addr-input-wrap">
-        <textarea id="addrInput"
-          placeholder="格式：省市区详细地址，收件人，座机（可省略），手机&#10;例：天津天津市大港区兴旺里68号楼二单元102室，石桂梅，022-63239736，13342099868"></textarea>
-        <button class="btn btn-primary" onclick="addOrder()">＋ 添加</button>
+    <div class="add-tabs">
+      <button type="button" class="add-tab active" id="tabBtnPaste" onclick="switchAddTab('paste')">粘贴地址</button>
+      <button type="button" class="add-tab" id="tabBtnPreset" onclick="switchAddTab('preset')">预存地址</button>
+    </div>
+    <div id="addPanePaste">
+      <div class="form-group">
+        <label>收件人地址</label>
+        <div class="addr-input-wrap">
+          <textarea id="addrInput"
+            placeholder="格式：省市区详细地址，收件人，座机（可省略），手机&#10;例：天津天津市大港区兴旺里68号楼二单元102室，石桂梅，022-63239736，13342099868"></textarea>
+          <button class="btn btn-primary" onclick="addOrder()">＋ 添加</button>
+        </div>
+        <div class="tip">按 Ctrl + Enter 快速添加</div>
       </div>
-      <div class="tip">按 Ctrl + Enter 快速添加</div>
+    </div>
+    <div id="addPanePreset" style="display:none">
+      <div class="form-group">
+        <label>预存收件人</label>
+        <div class="addr-input-wrap">
+          <div class="preset-main">
+            <select id="presetSelect" class="preset-select" onchange="onPresetChange()">
+              <option value="">请选择预存地址…</option>
+            </select>
+            <div id="presetPreview" class="preset-preview"><span class="muted">从下拉列表选择后点击添加</span></div>
+          </div>
+          <button class="btn btn-primary" onclick="addOrderFromPreset()">＋ 添加</button>
+        </div>
+        <div class="tip">同一收件人可连续添加多条，单号自动 +1</div>
+      </div>
     </div>
   </div>
 
@@ -520,7 +588,32 @@ const OTHER_ITEMS = [
   { name: 'Mecca身体防晒霜200ml', barcode: '9331259020848' },
   { name: 'Ferro-Grad C铁+维生素C 成人补铁片 30粒/瓶', barcode: '5099151014337' },
   { name: 'Ferro-grad铁元素+维生素C片90粒', barcode: '9350299013955' },
-  { name: 'Cetaphil丝塔芙baby保湿润肤霜大白罐566g', barcode: '3499320017169' }
+  { name: 'Cetaphil丝塔芙baby保湿润肤霜大白罐566g', barcode: '3499320017169' },
+  { name: 'MyOrganics洗发水（大瓶）蓬发500ml', barcode: '8388776899519' },
+  { name: 'THE NATURAL水果糖 220g', barcode: '9310434001612' },
+  { name: 'Wagner鱼油软胶囊400粒深海鱼omega3', barcode: '9400581048315' },
+  { name: 'Healthyway洋车前子壳粉500g', barcode: '20230814001' },
+  { name: 'Ostelin奥斯特林成人维生素D3+K2胶囊120粒', barcode: '9316090512806' },
+  { name: 'MY.ORGANICS发膜500g', barcode: '8388776899458' },
+  { name: 'WhiteGlo美白牙膏205g', barcode: '9319871002213' },
+  { name: 'WhiteGlo木炭深层祛渍牙膏205g', barcode: '9319871002220' }
+];
+
+// 亲戚朋友预存地址：{ name, mobile, addr, landline? }
+const PRESET_CONTACTS = [
+  { name: '黄海英', mobile: '18006098939', addr: '上海上海市长宁区新泾镇协和路699弄29号602' },
+  { name: '金德义', mobile: '13950600830', addr: '福建省南平市延平区名流世家12栋1505室' },
+  { name: '余君珍', mobile: '15280534967', addr: '福建省南平市延平区朗悦府7号楼一单元302室' },
+  { name: '林偌婷', mobile: '13311913293', addr: '上海上海市长宁区新泾镇协和路699弄29号602' },
+  { name: '卢艺',   mobile: '18706070948', addr: '福建省南平市延平区名流世家12栋1505室' },
+  { name: '金剑',   mobile: '13950603595', addr: '福建省南平市延平区名流世家12栋1505室' },
+  { name: '吴丽民', mobile: '18039708893', addr: '上海上海市长宁区新泾镇协和路699弄29号602' },
+  { name: '朱甜甜', mobile: '18611401228', addr: '北京市海淀区垂虹园7号楼1B' },
+  { name: '吴慧民', mobile: '13905996966', addr: '福建省南平市延平区江滨中路57号珍祥茶庄' },
+  { name: '卢冠明', mobile: '18960601102', addr: '福建省南平市延平区江滨中路57号珍祥茶庄' },
+  { name: '吴凯民', mobile: '18706070948', addr: '福建省南平市延平区名流世家12栋1505室' },
+  { name: '卢书琴', mobile: '18706057007', addr: '福建省南平市延平区江滨中路57号珍祥茶庄' },
+  { name: '李长生', mobile: '13328396187', addr: '福建省南平市延平区江滨中路57号珍祥茶庄' }
 ];
 
 // ===================== 订单状态 =====================
@@ -679,13 +772,62 @@ function parseFullAddress(input) {
 }
 
 // ===================== 添加订单 =====================
-function addOrder() {
-  const raw = document.getElementById('addrInput').value.trim();
-  if (!raw) { showToast('请输入收件人地址', 'err'); return; }
+let addTab = 'paste';
 
-  const parsed = parseFullAddress(raw);
-  if (!parsed) { showToast('地址格式有误，请检查后重试', 'err'); return; }
+function switchAddTab(tab) {
+  addTab = tab;
+  const paste = tab === 'paste';
+  document.getElementById('tabBtnPaste').classList.toggle('active', paste);
+  document.getElementById('tabBtnPreset').classList.toggle('active', !paste);
+  document.getElementById('addPanePaste').style.display = paste ? '' : 'none';
+  document.getElementById('addPanePreset').style.display = paste ? 'none' : '';
+}
 
+function presetLabel(c) {
+  return (c.name || '未命名') + ' · ' + (c.addr || '');
+}
+
+function initPresetSelect() {
+  const sel = document.getElementById('presetSelect');
+  const opts = ['<option value="">请选择预存地址…</option>'];
+  PRESET_CONTACTS.forEach((c, i) => {
+    opts.push(`<option value="${i}">${esc(presetLabel(c))}</option>`);
+  });
+  sel.innerHTML = opts.join('');
+  if (PRESET_CONTACTS.length === 0) {
+    document.getElementById('presetPreview').innerHTML =
+      '<span class="muted">暂无预存地址。把姓名、手机、省市区详细地址发给我即可写入。</span>';
+  }
+  onPresetChange();
+}
+
+function onPresetChange() {
+  const preview = document.getElementById('presetPreview');
+  if (!PRESET_CONTACTS.length) return;
+  const idx = document.getElementById('presetSelect').value;
+  if (idx === '') {
+    preview.innerHTML = '<span class="muted">从下拉列表选择后点击添加</span>';
+    return;
+  }
+  const c = PRESET_CONTACTS[parseInt(idx, 10)];
+  if (!c) return;
+  const phone = [c.landline, c.mobile].filter(Boolean).join(' / ');
+  preview.innerHTML =
+    `<strong>${esc(c.name || '')}</strong>　${esc(phone)}<br>${esc(c.addr || '')}`;
+}
+
+function parsePresetContact(c) {
+  if (!c || !c.addr) return null;
+  const { province, city, district } = parseChineseAddress(c.addr);
+  return {
+    addrStr: c.addr,
+    name: c.name || '',
+    mobile: c.mobile || '',
+    province, city, district
+  };
+}
+
+function pushOrder(parsed, { clearPaste } = {}) {
   const order = {
     id: Date.now() + Math.random(),
     offset: nextOffset++,
@@ -701,12 +843,32 @@ function addOrder() {
   };
 
   orders.push(order);
-  // New order added — discard undo snapshot
   _clearedSnapshot = null;
   document.getElementById('undoBtn').style.display = 'none';
   renderTable();
-  document.getElementById('addrInput').value = '';
+  if (clearPaste) document.getElementById('addrInput').value = '';
   showToast('订单已添加 ✓', 'ok');
+}
+
+function addOrder() {
+  const raw = document.getElementById('addrInput').value.trim();
+  if (!raw) { showToast('请输入收件人地址', 'err'); return; }
+
+  const parsed = parseFullAddress(raw);
+  if (!parsed) { showToast('地址格式有误，请检查后重试', 'err'); return; }
+  pushOrder(parsed, { clearPaste: true });
+}
+
+function addOrderFromPreset() {
+  if (!PRESET_CONTACTS.length) {
+    showToast('暂无预存地址', 'err');
+    return;
+  }
+  const idx = document.getElementById('presetSelect').value;
+  if (idx === '') { showToast('请先选择预存地址', 'err'); return; }
+  const parsed = parsePresetContact(PRESET_CONTACTS[parseInt(idx, 10)]);
+  if (!parsed) { showToast('预存地址不完整', 'err'); return; }
+  pushOrder(parsed);
 }
 
 // ===================== 渲染表格 =====================
@@ -1050,12 +1212,15 @@ function showToast(msg, type = '') {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeOtherModal();
   if (e.ctrlKey && e.key === 'Enter') {
-    if (document.activeElement && document.activeElement.id === 'addrInput') {
+    if (addTab === 'preset') {
+      addOrderFromPreset();
+    } else if (document.activeElement && document.activeElement.id === 'addrInput') {
       addOrder();
     }
   }
 });
 
+initPresetSelect();
 updateTrackPreview();
 </script>
 </body>
